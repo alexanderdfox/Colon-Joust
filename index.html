@@ -1,0 +1,1452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Colon Joust — Anatomy Arcade</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    /* Base arcade typography and full-viewport layout */
+    :root {
+      --bg-slate: #0b1120;
+      --panel-slate: #111827;
+      --coral: #f28482;
+      --terracotta: #d97757;
+      --teal: #2dd4bf;
+      --amber: #fbbf24;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-slate);
+      color: #f8fafc;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      user-select: none;
+    }
+
+    /* Arcade tactile button styling */
+    .arcade-btn {
+      position: relative;
+      border-radius: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      transition: transform 110ms ease, filter 140ms ease, box-shadow 140ms ease;
+      box-shadow: 0 4px 0 rgba(0, 0, 0, 0.45), 0 8px 18px rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      cursor: pointer;
+    }
+
+    .arcade-btn:hover {
+      filter: brightness(1.08);
+    }
+
+    .arcade-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.45), 0 3px 8px rgba(0, 0, 0, 0.3);
+    }
+
+    .btn-teal {
+      background: linear-gradient(180deg, #2dd4bf 0%, #0d9488 100%);
+      color: #042f2e;
+    }
+
+    .btn-coral {
+      background: linear-gradient(180deg, #f28482 0%, #c85a53 100%);
+      color: #fff7ed;
+    }
+
+    .btn-slate {
+      background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+      color: #f8fafc;
+    }
+
+    /* Responsive canvas container */
+    #game-shell {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: radial-gradient(circle at 50% 25%, #162238 0%, #0b1120 68%, #060913 100%);
+    }
+
+    #canvas-wrap {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    canvas#game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Subtle animated callout entrance */
+    @keyframes slideDownFade {
+      from {
+        opacity: 0;
+        transform: translate(-50%, -10px);
+      }
+      to {
+        opacity: 1;
+        transform: translate(-50%, 0);
+      }
+    }
+
+    .callout-anim {
+      animation: slideDownFade 240ms ease-out forwards;
+    }
+
+    /* Custom scrollbar for Codex modal on smaller screens */
+    .codex-scroll::-webkit-scrollbar {
+      width: 8px;
+    }
+    .codex-scroll::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.6);
+      border-radius: 999px;
+    }
+    .codex-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 999px;
+    }
+
+    /* SVG diagram region hover polish */
+    .colon-region {
+      cursor: pointer;
+      transition: filter 160ms ease, opacity 160ms ease;
+    }
+    .colon-region:hover {
+      filter: brightness(1.18) drop-shadow(0 0 8px rgba(45, 212, 191, 0.55));
+    }
+  </style>
+</head>
+<body>
+  <div id="game-shell">
+    <!-- TOP HUD BAR -->
+    <header id="hud" class="z-20 flex flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-5 bg-slate-950/85 border-b border-slate-800/90 backdrop-blur-md">
+      <div class="flex items-center gap-3 sm:gap-5">
+        <div class="flex flex-col">
+          <span class="text-[10px] uppercase tracking-widest text-slate-400 font-semibold">Score</span>
+          <span id="hud-score" class="text-sm sm:text-lg font-extrabold text-amber-300 tabular-nums">0</span>
+        </div>
+
+        <div class="flex flex-col">
+          <span class="text-[10px] uppercase tracking-widest text-slate-400 font-semibold">Wave</span>
+          <span id="hud-wave" class="text-sm sm:text-lg font-extrabold text-teal-300 tabular-nums">1 / 6</span>
+        </div>
+
+        <div class="hidden md:flex flex-col border-l border-slate-800 pl-4">
+          <span class="text-[10px] uppercase tracking-widest text-slate-400 font-semibold">Region</span>
+          <span id="hud-region" class="text-sm font-bold text-rose-200">Cecum &amp; Appendix</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Hydration Shield / Fiber Boost status -->
+        <div id="hud-shield" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-teal-950/80 border border-teal-500/40 text-teal-300 text-xs font-semibold">
+          <span class="inline-block w-2 h-2 rounded-full bg-teal-400 animate-pulse"></span>
+          <span>Hydration Shield</span>
+        </div>
+
+        <!-- Lives -->
+        <div id="hud-lives" class="flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-900/90 border border-slate-800" aria-label="Lives"></div>
+
+        <!-- Audio Mute Toggle -->
+        <button id="btn-mute" type="button" class="arcade-btn btn-slate px-2.5 py-1.5 text-xs sm:text-sm" title="Toggle Sound (M)" aria-label="Toggle Sound">
+          <span id="mute-icon">SFX: ON</span>
+        </button>
+
+        <!-- Codex / Anatomy Map Button -->
+        <button id="btn-codex" type="button" class="arcade-btn btn-teal px-3 py-1.5 text-xs sm:text-sm">
+          Codex / Map
+        </button>
+
+        <!-- Pause Button -->
+        <button id="btn-pause" type="button" class="arcade-btn btn-slate px-3 py-1.5 text-xs sm:text-sm">
+          Pause
+        </button>
+      </div>
+    </header>
+
+    <!-- MAIN CANVAS AREA -->
+    <div id="canvas-wrap">
+      <canvas id="game-canvas"></canvas>
+
+      <!-- NON-INTRUSIVE ANATOMY CALLOUT BANNER -->
+      <div id="callout-banner" class="hidden callout-anim pointer-events-none absolute top-3 left-1/2 z-20 w-[94%] max-w-2xl rounded-xl bg-slate-950/90 border border-teal-400/40 px-4 py-2.5 shadow-2xl backdrop-blur-md">
+        <div class="flex items-start gap-3">
+          <span id="callout-dot" class="mt-1.5 h-3 w-3 shrink-0 rounded-full bg-teal-400"></span>
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="callout-title" class="text-xs sm:text-sm font-extrabold tracking-wide text-teal-300 uppercase"></span>
+              <span id="callout-landmark" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-rose-200 font-medium"></span>
+            </div>
+            <p id="callout-body" class="text-xs sm:text-[13px] text-slate-200 leading-snug mt-0.5"></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- MESSAGE TOAST (non-blocking replacement for alert) -->
+      <div id="toast-msg" class="hidden pointer-events-none absolute bottom-24 sm:bottom-6 left-1/2 -translate-x-1/2 z-30 rounded-full bg-slate-900/95 border border-amber-400/50 px-4 py-1.5 text-xs sm:text-sm font-semibold text-amber-200 shadow-lg"></div>
+
+      <!-- TITLE OVERLAY -->
+      <div id="title-overlay" class="absolute inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+        <div class="w-full max-w-xl rounded-2xl bg-slate-900/95 border border-slate-700/80 p-6 sm:p-8 shadow-2xl text-center">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/30 text-teal-300 text-xs font-bold uppercase tracking-wider mb-3">
+            1982 Arcade Tribute &bull; Large Intestine Anatomy
+          </div>
+          <h1 class="text-4xl sm:text-5xl font-black tracking-tight text-white">
+            COLON <span class="text-rose-300">JOUST</span>
+          </h1>
+          <p class="mt-3 text-sm sm:text-base text-slate-300 leading-relaxed">
+            Pilot the <strong class="text-teal-300">Peristalsis Rider</strong> across six regions of the large intestine.
+            Land slightly above rival riders to joust them, collect <strong class="text-amber-300">Fact Orbs</strong>,
+            and master haustra, flexures, and water absorption.
+          </p>
+
+          <div class="mt-5 grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-left text-xs text-slate-300">
+            <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-3">
+              <div class="font-bold text-teal-300">Move &amp; Flap</div>
+              <div class="mt-0.5 text-slate-400">WASD / Arrows &bull; Space to flap</div>
+            </div>
+            <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-3">
+              <div class="font-bold text-rose-300">High Ground Wins</div>
+              <div class="mt-0.5 text-slate-400">Strike from above; equal height bounces</div>
+            </div>
+            <div class="col-span-2 sm:col-span-1 rounded-xl bg-slate-950/70 border border-slate-800 p-3">
+              <div class="font-bold text-amber-300">Fiber &amp; Shield</div>
+              <div class="mt-0.5 text-slate-400">Boosters &amp; Hydration Shield power-ups</div>
+            </div>
+          </div>
+
+          <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
+            <button id="btn-start" type="button" class="arcade-btn btn-teal px-7 py-3 text-base">
+              Start Joust
+            </button>
+            <button id="btn-title-codex" type="button" class="arcade-btn btn-coral px-6 py-3 text-base">
+              Anatomy Codex
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- PAUSE OVERLAY -->
+      <div id="pause-overlay" class="hidden absolute inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+        <div class="w-full max-w-md rounded-2xl bg-slate-900 border border-slate-700 p-6 text-center shadow-2xl">
+          <h2 class="text-2xl font-black text-white">Joust Paused</h2>
+          <p class="mt-1 text-sm text-slate-400">Take a breather or inspect the large intestine map.</p>
+          <div class="mt-5 flex flex-col gap-2.5">
+            <button id="btn-resume" type="button" class="arcade-btn btn-teal w-full py-2.5">Resume Joust</button>
+            <button id="btn-pause-codex" type="button" class="arcade-btn btn-coral w-full py-2.5">Open Anatomy Codex</button>
+            <button id="btn-restart-pause" type="button" class="arcade-btn btn-slate w-full py-2.5">Restart Run</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- END-OF-RUN / VICTORY SUMMARY OVERLAY -->
+      <div id="summary-overlay" class="hidden absolute inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-sm">
+        <div class="w-full max-w-lg rounded-2xl bg-slate-900 border border-slate-700 p-6 sm:p-7 shadow-2xl">
+          <div id="summary-badge" class="inline-block px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-teal-500/20 text-teal-300 border border-teal-400/30">
+            Run Complete
+          </div>
+          <h2 id="summary-title" class="mt-2 text-3xl font-black text-white">Anatomy Mastery Summary</h2>
+          <p id="summary-subtitle" class="mt-1 text-sm text-slate-300"></p>
+
+          <div class="mt-5 grid grid-cols-3 gap-3 text-center">
+            <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-3">
+              <div class="text-[11px] uppercase text-slate-400">Final Score</div>
+              <div id="summary-score" class="text-xl font-black text-amber-300 mt-0.5">0</div>
+            </div>
+            <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-3">
+              <div class="text-[11px] uppercase text-slate-400">Joust Accuracy</div>
+              <div id="summary-accuracy" class="text-xl font-black text-teal-300 mt-0.5">0%</div>
+            </div>
+            <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-3">
+              <div class="text-[11px] uppercase text-slate-400">Regions Cleared</div>
+              <div id="summary-regions" class="text-xl font-black text-rose-300 mt-0.5">0/6</div>
+            </div>
+          </div>
+
+          <div id="summary-region-list" class="mt-4 grid grid-cols-2 gap-1.5 text-xs"></div>
+
+          <div class="mt-6 flex flex-wrap gap-3 justify-end">
+            <button id="btn-summary-codex" type="button" class="arcade-btn btn-slate px-4 py-2.5 text-sm">Review Codex</button>
+            <button id="btn-play-again" type="button" class="arcade-btn btn-teal px-6 py-2.5 text-sm">Play Again</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- INTERACTIVE CODEX / ANATOMY MAP MODAL -->
+      <div id="codex-overlay" class="hidden absolute inset-0 z-40 flex items-center justify-center p-3 sm:p-5 bg-slate-950/90 backdrop-blur-md">
+        <div class="codex-scroll w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-2xl bg-slate-900 border border-slate-700 p-4 sm:p-6 shadow-2xl">
+          <div class="flex items-center justify-between gap-3 border-b border-slate-800 pb-3">
+            <div>
+              <h2 class="text-xl sm:text-2xl font-black text-white">Large Intestine Anatomy Codex</h2>
+              <p class="text-xs sm:text-sm text-slate-400">Click any region on the diagram or list to inspect landmarks, function, and a quick check.</p>
+            </div>
+            <button id="btn-close-codex" type="button" class="arcade-btn btn-slate px-3.5 py-1.5 text-sm">Close</button>
+          </div>
+
+          <div class="mt-4 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <!-- Interactive SVG Colon Diagram -->
+            <div class="lg:col-span-5 rounded-xl bg-slate-950/90 border border-slate-800 p-3 flex flex-col items-center">
+              <svg viewBox="0 0 280 320" class="w-full max-w-[280px] h-auto" role="img" aria-label="Interactive Large Intestine Diagram">
+                <!-- Subtle anatomical frame -->
+                <rect x="10" y="10" width="260" height="300" rx="16" fill="#0d1526" stroke="#1e293b" stroke-width="1.5" />
+                <text x="140" y="34" text-anchor="middle" fill="#94a3b8" font-size="11" font-weight="700">ANTERIOR VIEW (CLICK REGION)</text>
+
+                <!-- 3. Transverse Colon -->
+                <path id="svg-region-2" class="colon-region" data-region="2"
+                  d="M 68 96 Q 140 72 212 96"
+                  fill="none" stroke="#eab308" stroke-width="26" stroke-linecap="round" />
+
+                <!-- 2. Ascending Colon (viewer's right = anatomical left) -->
+                <path id="svg-region-1" class="colon-region" data-region="1"
+                  d="M 212 225 L 212 98"
+                  fill="none" stroke="#f28482" stroke-width="26" stroke-linecap="round" />
+
+                <!-- 1. Cecum & Appendix -->
+                <g id="svg-region-0" class="colon-region" data-region="0">
+                  <ellipse cx="212" cy="242" rx="20" ry="24" fill="#e07a5f" stroke="#0d1526" stroke-width="2" />
+                  <path d="M 216 265 Q 228 286 238 292" fill="none" stroke="#f4a261" stroke-width="7" stroke-linecap="round" />
+                </g>
+
+                <!-- 4. Descending Colon -->
+                <path id="svg-region-3" class="colon-region" data-region="3"
+                  d="M 68 98 L 68 212"
+                  fill="none" stroke="#38bdf8" stroke-width="26" stroke-linecap="round" />
+
+                <!-- 5. Sigmoid Colon -->
+                <path id="svg-region-4" class="colon-region" data-region="4"
+                  d="M 68 214 C 68 246, 152 232, 146 264"
+                  fill="none" stroke="#a78bfa" stroke-width="22" stroke-linecap="round" />
+
+                <!-- 6. Rectum & Anal Canal -->
+                <path id="svg-region-5" class="colon-region" data-region="5"
+                  d="M 146 266 L 146 300"
+                  fill="none" stroke="#2dd4bf" stroke-width="22" stroke-linecap="round" />
+
+                <!-- Landmark labels -->
+                <text x="212" y="72" text-anchor="middle" fill="#fde68a" font-size="9.5" font-weight="700">Hepatic Flexure</text>
+                <text x="68" y="72" text-anchor="middle" fill="#bae6fd" font-size="9.5" font-weight="700">Splenic Flexure</text>
+                <text x="242" y="246" text-anchor="start" fill="#fed7aa" font-size="9" font-weight="600">Cecum</text>
+                <text x="165" y="294" text-anchor="start" fill="#99f6e4" font-size="9" font-weight="600">Rectum</text>
+              </svg>
+
+              <!-- Region selector pills -->
+              <div class="mt-3 flex flex-wrap gap-1.5 justify-center">
+                <button type="button" data-region="0" class="codex-pill px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-800 text-rose-200 border border-slate-700">1. Cecum</button>
+                <button type="button" data-region="1" class="codex-pill px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-800 text-rose-200 border border-slate-700">2. Ascending</button>
+                <button type="button" data-region="2" class="codex-pill px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-800 text-rose-200 border border-slate-700">3. Transverse</button>
+                <button type="button" data-region="3" class="codex-pill px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-800 text-rose-200 border border-slate-700">4. Descending</button>
+                <button type="button" data-region="4" class="codex-pill px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-800 text-rose-200 border border-slate-700">5. Sigmoid</button>
+                <button type="button" data-region="5" class="codex-pill px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-800 text-rose-200 border border-slate-700">6. Rectum</button>
+              </div>
+            </div>
+
+            <!-- Region Details + Quick Quiz Check -->
+            <div class="lg:col-span-7 flex flex-col gap-4">
+              <div id="codex-detail" class="rounded-xl bg-slate-950/80 border border-slate-800 p-4 sm:p-5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <h3 id="codex-name" class="text-xl font-extrabold text-white"></h3>
+                  <span id="codex-meta" class="text-xs px-2.5 py-1 rounded-full bg-teal-500/15 text-teal-300 border border-teal-400/30 font-semibold"></span>
+                </div>
+                <p id="codex-summary" class="mt-2.5 text-sm text-slate-200 leading-relaxed"></p>
+                <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div class="rounded-lg bg-slate-900 border border-slate-800 p-3">
+                    <div class="font-bold text-amber-300 uppercase tracking-wider">Key Landmark</div>
+                    <div id="codex-landmark" class="mt-1 text-slate-300"></div>
+                  </div>
+                  <div class="rounded-lg bg-slate-900 border border-slate-800 p-3">
+                    <div class="font-bold text-rose-300 uppercase tracking-wider">Primary Role</div>
+                    <div id="codex-role" class="mt-1 text-slate-300"></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Quick Quiz Check -->
+              <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-4 sm:p-5">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold uppercase tracking-wider text-teal-300">Quick Quiz Check</span>
+                  <span id="quiz-feedback" class="text-xs font-semibold text-amber-300"></span>
+                </div>
+                <p id="quiz-question" class="mt-1.5 text-sm font-semibold text-white"></p>
+                <div id="quiz-options" class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ON-SCREEN TOUCH CONTROLS (Mobile / Tablet) -->
+      <div id="touch-controls" class="pointer-events-none absolute bottom-3 inset-x-3 z-20 flex items-end justify-between sm:hidden">
+        <div class="pointer-events-auto flex items-center gap-2">
+          <button id="touch-left" type="button" class="arcade-btn btn-slate w-14 h-14 rounded-2xl text-xl flex items-center justify-center opacity-90" aria-label="Move Left">&larr;</button>
+          <button id="touch-right" type="button" class="arcade-btn btn-slate w-14 h-14 rounded-2xl text-xl flex items-center justify-center opacity-90" aria-label="Move Right">&rarr;</button>
+        </div>
+        <div class="pointer-events-auto flex items-center gap-2">
+          <button id="touch-boost" type="button" class="arcade-btn btn-coral px-3.5 h-14 rounded-2xl text-xs flex items-center justify-center opacity-90">FIBER</button>
+          <button id="touch-flap" type="button" class="arcade-btn btn-teal w-16 h-16 rounded-2xl text-xs font-black flex items-center justify-center opacity-95">FLAP</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // =========================================================================
+      // 1. ANATOMICAL CURRICULUM DATA (6 Large Intestine Waves)
+      // =========================================================================
+      const COLON_REGIONS = [
+        {
+          id: 0,
+          name: 'Cecum & Appendix',
+          shortName: 'Cecum',
+          color: '#e07a5f',
+          lengthPos: '~6 cm • Lower right quadrant',
+          landmark: 'Ileocecal Valve & Vermiform Appendix',
+          role: 'Receives chyme from the ileum and initiates water & electrolyte recovery.',
+          callout: 'The ileocecal valve regulates entry from the small intestine into the cecum; the appendix sits nearby with lymphoid tissue.',
+          enemyCount: 3,
+          enemySpeed: 1.25,
+          quiz: {
+            q: 'Which valve controls chyme entering the cecum from the small intestine?',
+            options: ['Ileocecal valve', 'Pyloric sphincter', 'Anal sphincter', 'Mitral valve'],
+            answer: 0
+          }
+        },
+        {
+          id: 1,
+          name: 'Ascending Colon',
+          shortName: 'Ascending',
+          color: '#f28482',
+          lengthPos: '~15 cm • Right lateral abdomen',
+          landmark: 'Right Colic (Hepatic) Flexure & Haustra',
+          role: 'Absorbs remaining water, sodium, and microbial fermentation byproducts.',
+          callout: 'Haustra are sac-like pouches formed by teniae coli contractions, enabling slow haustral churning.',
+          enemyCount: 4,
+          enemySpeed: 1.45,
+          quiz: {
+            q: 'What are the sac-like pouches along the colon wall called?',
+            options: ['Villi', 'Haustra', 'Alveoli', 'Nephrons'],
+            answer: 1
+          }
+        },
+        {
+          id: 2,
+          name: 'Transverse Colon',
+          shortName: 'Transverse',
+          color: '#eab308',
+          lengthPos: '~45 cm • Across upper abdomen',
+          landmark: 'Hepatic to Splenic Flexure • Greater Omentum',
+          role: 'Longest, most mobile segment; continues water absorption and mixing.',
+          callout: 'Supported by the transverse mesocolon, it arches from the hepatic flexure on the right to the splenic flexure on the left.',
+          enemyCount: 4,
+          enemySpeed: 1.65,
+          quiz: {
+            q: 'Which segment of the large intestine is typically longest and most mobile?',
+            options: ['Cecum', 'Rectum', 'Transverse colon', 'Anal canal'],
+            answer: 2
+          }
+        },
+        {
+          id: 3,
+          name: 'Descending Colon',
+          shortName: 'Descending',
+          color: '#38bdf8',
+          lengthPos: '~25 cm • Left lateral abdomen',
+          landmark: 'Left Colic (Splenic) Flexure • Retroperitoneal',
+          role: 'Stores increasingly solid fecal matter as dehydration completes.',
+          callout: 'The splenic flexure sits higher and more posteriorly than the hepatic flexure; peristalsis moves contents downward.',
+          enemyCount: 5,
+          enemySpeed: 1.85,
+          quiz: {
+            q: 'Compared to the hepatic flexure, the splenic flexure is generally:',
+            options: ['Lower and anterior', 'Higher and more posterior', 'Inside the pelvis', 'Part of the stomach'],
+            answer: 1
+          }
+        },
+        {
+          id: 4,
+          name: 'Sigmoid Colon',
+          shortName: 'Sigmoid',
+          color: '#a78bfa',
+          lengthPos: '~40 cm • S-shaped pelvic curve',
+          landmark: 'Mesocolon & Rectosigmoid Junction',
+          role: 'Builds pressure via smooth-muscle contractions to propel contents into the rectum.',
+          callout: 'Its S-shaped curve connects the retroperitoneal descending colon to the pelvic rectum.',
+          enemyCount: 5,
+          enemySpeed: 2.05,
+          quiz: {
+            q: 'What shape gives the sigmoid colon its name?',
+            options: ['C-shaped', 'S-shaped', 'Ring-shaped', 'Spiral'],
+            answer: 1
+          }
+        },
+        {
+          id: 5,
+          name: 'Rectum & Anal Canal',
+          shortName: 'Rectum',
+          color: '#2dd4bf',
+          lengthPos: '~15–19 cm • Pelvic floor',
+          landmark: 'Rectal Valves & Internal/External Sphincters',
+          role: 'Temporary reservoir and coordinated continence/defecation outlet.',
+          callout: 'Stretch receptors in the rectal wall trigger the defecation reflex, coordinated with internal and external anal sphincters.',
+          enemyCount: 6,
+          enemySpeed: 2.25,
+          quiz: {
+            q: 'Which structures help maintain continence at the distal end of the anal canal?',
+            options: ['Internal & external sphincters', 'Chordae tendineae', 'Vocal cords', 'Peyer patches'],
+            answer: 0
+          }
+        }
+      ];
+
+      // =========================================================================
+      // 2. SYNTHESIZED WEB AUDIO SOUND ENGINE (Zero external audio files)
+      // =========================================================================
+      class SoundEngine {
+        constructor() {
+          this.ctx = null;
+          this.muted = false;
+        }
+        ensureContext() {
+          if (this.muted) return null;
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+          return this.ctx;
+        }
+        playTone(freq, endFreq, duration, type = 'triangle', gainPeak = 0.08) {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          try {
+            const now = ctx.currentTime;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now);
+            osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(gainPeak, now + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + duration + 0.02);
+          } catch (_) {
+            // Ignore audio errors on restricted devices
+          }
+        }
+        flap() { this.playTone(230, 390, 0.09, 'sine', 0.06); }
+        joustWin() {
+          this.playTone(420, 780, 0.14, 'triangle', 0.09);
+          setTimeout(() => this.playTone(620, 980, 0.12, 'sine', 0.07), 70);
+        }
+        bounce() { this.playTone(300, 220, 0.08, 'square', 0.04); }
+        orb() { this.playTone(660, 1120, 0.13, 'sine', 0.07); }
+        powerup() { this.playTone(480, 960, 0.22, 'triangle', 0.08); }
+        hurt() { this.playTone(240, 85, 0.26, 'sawtooth', 0.08); }
+        waveClear() {
+          [523, 659, 784, 1046].forEach((f, i) => {
+            setTimeout(() => this.playTone(f, f * 1.04, 0.16, 'triangle', 0.07), i * 80);
+          });
+        }
+      }
+
+      // =========================================================================
+      // 3. DOM & CANVAS REFERENCES
+      // =========================================================================
+      const canvas = document.getElementById('game-canvas');
+      const ctx = canvas.getContext('2d');
+      const canvasWrap = document.getElementById('canvas-wrap');
+
+      const hudScore = document.getElementById('hud-score');
+      const hudWave = document.getElementById('hud-wave');
+      const hudRegion = document.getElementById('hud-region');
+      const hudLives = document.getElementById('hud-lives');
+      const hudShield = document.getElementById('hud-shield');
+
+      const calloutBanner = document.getElementById('callout-banner');
+      const calloutDot = document.getElementById('callout-dot');
+      const calloutTitle = document.getElementById('callout-title');
+      const calloutLandmark = document.getElementById('callout-landmark');
+      const calloutBody = document.getElementById('callout-body');
+
+      const toastMsg = document.getElementById('toast-msg');
+
+      const overlays = {
+        title: document.getElementById('title-overlay'),
+        pause: document.getElementById('pause-overlay'),
+        summary: document.getElementById('summary-overlay'),
+        codex: document.getElementById('codex-overlay')
+      };
+
+      const sound = new SoundEngine();
+
+      // =========================================================================
+      // 4. GAME STATE
+      // =========================================================================
+      const state = {
+        mode: 'title', // 'title' | 'playing' | 'paused' | 'codex' | 'summary'
+        previousModeBeforeCodex: 'title',
+        width: 960,
+        height: 600,
+        wave: 0, // 0..5
+        score: 0,
+        lives: 3,
+        shieldTimer: 0, // seconds remaining
+        fiberCooldown: 0,
+        fiberTimer: 0,
+        joustAttempts: 0,
+        joustHits: 0,
+        clearedRegions: new Set(),
+        calloutTimer: 0,
+        toastTimer: 0,
+        spawnTimer: 0,
+        platforms: [],
+        enemies: [],
+        orbs: [],
+        powerups: [],
+        particles: [],
+        player: null,
+        selectedCodexId: 0
+      };
+
+      const keys = {
+        left: false,
+        right: false,
+        flapPressed: false,
+        boostPressed: false
+      };
+
+      // =========================================================================
+      // 5. RESPONSIVE CANVAS & PLATFORM LAYOUT
+      // =========================================================================
+      function resizeCanvas() {
+        const rect = canvasWrap.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        state.width = Math.max(320, rect.width);
+        state.height = Math.max(360, rect.height);
+        canvas.width = Math.floor(state.width * dpr);
+        canvas.height = Math.floor(state.height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        buildPlatforms();
+      }
+
+      function buildPlatforms() {
+        const w = state.width;
+        const h = state.height;
+        const floorY = h - 42;
+        const region = COLON_REGIONS[state.wave] || COLON_REGIONS[0];
+
+        state.platforms = [
+          // Floor (anatomical lumen base)
+          { x: 0, y: floorY, w: w, h: 46, isFloor: true, color: region.color },
+          // Lower left & right ledges
+          { x: w * 0.06, y: h * 0.67, w: Math.max(110, w * 0.22), h: 16, color: region.color },
+          { x: w * 0.72, y: h * 0.67, w: Math.max(110, w * 0.22), h: 16, color: region.color },
+          // Center elevated shelf
+          { x: w * 0.34, y: h * 0.46, w: Math.max(130, w * 0.32), h: 16, color: region.color },
+          // Upper flanks
+          { x: w * 0.11, y: h * 0.28, w: Math.max(95, w * 0.18), h: 14, color: region.color },
+          { x: w * 0.71, y: h * 0.28, w: Math.max(95, w * 0.18), h: 14, color: region.color }
+        ];
+      }
+
+      function createPlayer() {
+        return {
+          x: state.width * 0.5,
+          y: state.height * 0.55,
+          vx: 0,
+          vy: 0,
+          w: 34,
+          h: 36,
+          facing: 1,
+          wingPhase: 0,
+          invuln: 1.2
+        };
+      }
+
+      function createEnemy(waveIndex, index) {
+        const region = COLON_REGIONS[waveIndex];
+        const ledge = state.platforms[1 + (index % (state.platforms.length - 1))];
+        const dir = index % 2 === 0 ? 1 : -1;
+        return {
+          x: ledge ? ledge.x + ledge.w * 0.5 : state.width * (0.2 + index * 0.14),
+          y: ledge ? ledge.y - 34 : state.height * 0.3,
+          vx: dir * region.enemySpeed * 65,
+          vy: 0,
+          w: 34,
+          h: 36,
+          facing: dir,
+          wingPhase: index * 1.1,
+          flapTimer: 0.4 + (index % 3) * 0.35,
+          color: region.color,
+          label: region.shortName
+        };
+      }
+
+      // =========================================================================
+      // 6. UI HELPERS (HUD, Callouts, Toast, Overlays)
+      // =========================================================================
+      function updateHUD() {
+        const region = COLON_REGIONS[state.wave];
+        hudScore.textContent = state.score.toLocaleString();
+        hudWave.textContent = `${state.wave + 1} / ${COLON_REGIONS.length}`;
+        hudRegion.textContent = region.name;
+        hudShield.classList.toggle('hidden', state.shieldTimer <= 0);
+
+        hudLives.innerHTML = '';
+        for (let i = 0; i < 3; i++) {
+          const active = i < state.lives;
+          const pip = document.createElement('span');
+          pip.className = `inline-block w-3.5 h-3.5 rounded-full border ${
+            active
+              ? 'bg-rose-400 border-rose-200 shadow-[0_0_8px_rgba(251,113,133,0.7)]'
+              : 'bg-slate-800 border-slate-700'
+          }`;
+          hudLives.appendChild(pip);
+        }
+      }
+
+      function showCallout(region, customText = null, duration = 5.2) {
+        calloutDot.style.backgroundColor = region.color;
+        calloutTitle.textContent = `${region.name} — Wave ${region.id + 1}`;
+        calloutLandmark.textContent = region.landmark;
+        calloutBody.textContent = customText || region.callout;
+        calloutBanner.classList.remove('hidden');
+        state.calloutTimer = duration;
+      }
+
+      function showToast(text, duration = 2.0) {
+        toastMsg.textContent = text;
+        toastMsg.classList.remove('hidden');
+        state.toastTimer = duration;
+      }
+
+      function setOverlay(name) {
+        Object.entries(overlays).forEach(([key, el]) => {
+          el.classList.toggle('hidden', key !== name);
+        });
+      }
+
+      // =========================================================================
+      // 7. GAME FLOW & WAVE MANAGEMENT
+      // =========================================================================
+      function startNewRun() {
+        sound.ensureContext();
+        state.wave = 0;
+        state.score = 0;
+        state.lives = 3;
+        state.shieldTimer = 4.0;
+        state.fiberCooldown = 0;
+        state.fiberTimer = 0;
+        state.joustAttempts = 0;
+        state.joustHits = 0;
+        state.clearedRegions.clear();
+        state.orbs = [];
+        state.powerups = [];
+        state.particles = [];
+        state.player = createPlayer();
+        buildPlatforms();
+        loadWave(0);
+        state.mode = 'playing';
+        setOverlay(null);
+        updateHUD();
+        showToast('Hydration Shield active! Strike rivals from above.', 2.6);
+      }
+
+      function loadWave(waveIndex) {
+        state.wave = waveIndex;
+        const region = COLON_REGIONS[waveIndex];
+        buildPlatforms();
+        state.enemies = [];
+        for (let i = 0; i < region.enemyCount; i++) {
+          state.enemies.push(createEnemy(waveIndex, i));
+        }
+        // Spawn a helpful power-up on alternate waves
+        if (waveIndex % 2 === 0) {
+          state.powerups.push({
+            type: 'shield',
+            x: state.width * 0.5,
+            y: state.height * 0.34,
+            r: 12,
+            bob: 0
+          });
+        } else {
+          state.powerups.push({
+            type: 'fiber',
+            x: state.width * 0.5,
+            y: state.height * 0.34,
+            r: 12,
+            bob: 0
+          });
+        }
+        updateHUD();
+        showCallout(region);
+      }
+
+      function finishRun(victory) {
+        state.mode = 'summary';
+        const badge = document.getElementById('summary-badge');
+        const title = document.getElementById('summary-title');
+        const subtitle = document.getElementById('summary-subtitle');
+
+        if (victory) {
+          badge.textContent = 'Full Tract Mastered';
+          badge.className = 'inline-block px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-teal-500/20 text-teal-300 border border-teal-400/30';
+          title.textContent = 'Colon Joust Victory!';
+          subtitle.textContent = 'You navigated all six segments of the large intestine with peristaltic precision.';
+          sound.waveClear();
+        } else {
+          badge.textContent = 'Run Complete';
+          badge.className = 'inline-block px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-rose-500/20 text-rose-200 border border-rose-400/30';
+          title.textContent = 'Out of Lives';
+          subtitle.textContent = 'Review the Anatomy Codex to reinforce landmarks and try another run.';
+        }
+
+        const acc = state.joustAttempts > 0 ? Math.round((state.joustHits / state.joustAttempts) * 100) : 0;
+        document.getElementById('summary-score').textContent = state.score.toLocaleString();
+        document.getElementById('summary-accuracy').textContent = `${acc}%`;
+        document.getElementById('summary-regions').textContent = `${state.clearedRegions.size}/${COLON_REGIONS.length}`;
+
+        const list = document.getElementById('summary-region-list');
+        list.innerHTML = '';
+        COLON_REGIONS.forEach((r) => {
+          const cleared = state.clearedRegions.has(r.id);
+          const item = document.createElement('div');
+          item.className = `flex items-center justify-between px-3 py-2 rounded-lg border ${
+            cleared
+              ? 'bg-teal-950/50 border-teal-500/40 text-teal-200'
+              : 'bg-slate-950/60 border-slate-800 text-slate-400'
+          }`;
+          item.innerHTML = `<span class="font-semibold truncate">${r.id + 1}. ${r.shortName}</span><span>${cleared ? 'Cleared' : 'Pending'}</span>`;
+          list.appendChild(item);
+        });
+
+        setOverlay('summary');
+      }
+
+      function spawnParticles(x, y, color, count = 12) {
+        for (let i = 0; i < count; i++) {
+          const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5;
+          const speed = 50 + Math.random() * 140;
+          state.particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 30,
+            life: 0.45 + Math.random() * 0.3,
+            maxLife: 0.75,
+            size: 2.5 + Math.random() * 3.5,
+            color
+          });
+        }
+      }
+
+      // =========================================================================
+      // 8. PHYSICS, JOUST COLLISIONS & AI
+      // =========================================================================
+      function triggerFlap() {
+        if (state.mode !== 'playing' || !state.player) return;
+        const p = state.player;
+        p.vy = -285;
+        p.wingPhase = 1.0;
+        sound.flap();
+        spawnParticles(p.x, p.y + p.h * 0.45, '#5eead4', 4);
+      }
+
+      function triggerFiberBoost() {
+        if (state.mode !== 'playing' || !state.player) return;
+        if (state.fiberCooldown > 0) return;
+        const p = state.player;
+        state.fiberTimer = 0.45;
+        state.fiberCooldown = 2.6;
+        p.vx = p.facing * 430;
+        p.vy = Math.min(p.vy, -110);
+        sound.powerup();
+        showToast('Fiber Boost!', 1.0);
+        spawnParticles(p.x - p.facing * 18, p.y, '#fbbf24', 10);
+      }
+
+      function damagePlayer() {
+        const p = state.player;
+        if (p.invuln > 0) return;
+        if (state.shieldTimer > 0) {
+          state.shieldTimer = 0;
+          p.invuln = 1.3;
+          sound.bounce();
+          updateHUD();
+          showToast('Hydration Shield absorbed the hit!', 1.8);
+          spawnParticles(p.x, p.y, '#2dd4bf', 16);
+          return;
+        }
+        state.lives -= 1;
+        p.invuln = 1.8;
+        p.vy = -240;
+        sound.hurt();
+        updateHUD();
+        spawnParticles(p.x, p.y, '#f87171', 18);
+        if (state.lives <= 0) {
+          finishRun(false);
+        } else {
+          showToast('Rider knocked off balance! Watch your altitude.', 1.8);
+        }
+      }
+
+      function resolvePlatformCollisions(entity) {
+        const prevBottom = entity.y + entity.h * 0.5 - entity.vy * 0.016;
+        for (const plat of state.platforms) {
+          const withinX = entity.x + entity.w * 0.42 > plat.x && entity.x - entity.w * 0.42 < plat.x + plat.w;
+          if (!withinX) continue;
+
+          const bottom = entity.y + entity.h * 0.5;
+          if (entity.vy >= 0 && prevBottom <= plat.y + 10 && bottom >= plat.y) {
+            entity.y = plat.y - entity.h * 0.5;
+            entity.vy = 0;
+            entity.vx *= 0.88;
+          }
+        }
+      }
+
+      function updateGame(dt) {
+        if (state.calloutTimer > 0) {
+          state.calloutTimer -= dt;
+          if (state.calloutTimer <= 0) calloutBanner.classList.add('hidden');
+        }
+        if (state.toastTimer > 0) {
+          state.toastTimer -= dt;
+          if (state.toastTimer <= 0) toastMsg.classList.add('hidden');
+        }
+
+        if (state.mode !== 'playing' || !state.player) return;
+
+        const p = state.player;
+        const w = state.width;
+        const h = state.height;
+
+        if (state.shieldTimer > 0) {
+          state.shieldTimer = Math.max(0, state.shieldTimer - dt);
+          if (state.shieldTimer === 0) updateHUD();
+        }
+        if (state.fiberCooldown > 0) state.fiberCooldown = Math.max(0, state.fiberCooldown - dt);
+        if (state.fiberTimer > 0) state.fiberTimer = Math.max(0, state.fiberTimer - dt);
+        if (p.invuln > 0) p.invuln = Math.max(0, p.invuln - dt);
+
+        // Player horizontal movement
+        const accel = state.fiberTimer > 0 ? 1400 : 760;
+        const maxSpeed = state.fiberTimer > 0 ? 440 : 255;
+
+        if (keys.left && !keys.right) {
+          p.vx -= accel * dt;
+          p.facing = -1;
+        } else if (keys.right && !keys.left) {
+          p.vx += accel * dt;
+          p.facing = 1;
+        } else {
+          p.vx *= Math.pow(0.18, dt);
+        }
+
+        p.vx = Math.max(-maxSpeed, Math.min(maxSpeed, p.vx));
+        p.vy += 520 * dt; // Gravity
+
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+
+        // Wrap-around edges (classic Joust)
+        if (p.x < -20) p.x = w + 18;
+        if (p.x > w + 20) p.x = -18;
+        if (p.y < 24) {
+          p.y = 24;
+          p.vy = Math.max(0, p.vy);
+        }
+
+        resolvePlatformCollisions(p);
+
+        // Update enemies
+        const region = COLON_REGIONS[state.wave];
+        for (let i = state.enemies.length - 1; i >= 0; i--) {
+          const e = state.enemies[i];
+          e.flapTimer -= dt;
+          if (e.flapTimer <= 0) {
+            e.vy = -235 - Math.random() * 65;
+            e.flapTimer = 0.65 + Math.random() * 0.7;
+            // Gentle horizontal drift toward player altitude
+            const bias = p.x < e.x ? -1 : 1;
+            e.vx += bias * 42 * region.enemySpeed;
+          }
+
+          e.vy += 470 * dt;
+          const eMax = 140 * region.enemySpeed;
+          e.vx = Math.max(-eMax, Math.min(eMax, e.vx));
+          e.facing = e.vx >= 0 ? 1 : -1;
+
+          e.x += e.vx * dt;
+          e.y += e.vy * dt;
+
+          if (e.x < -20) e.x = w + 18;
+          if (e.x > w + 20) e.x = -18;
+          if (e.y < 30) {
+            e.y = 30;
+            e.vy = 20;
+          }
+          resolvePlatformCollisions(e);
+
+          // Classic Joust collision check
+          const dx = Math.abs(p.x - e.x);
+          const dy = p.y - e.y;
+          if (dx < 30 && Math.abs(dy) < 28) {
+            state.joustAttempts += 1;
+            if (dy < -8) {
+              // Player is clearly above rival -> Joust victory!
+              state.joustHits += 1;
+              state.score += 250 * (state.wave + 1);
+              p.vy = -220;
+              sound.joustWin();
+              spawnParticles(e.x, e.y, e.color, 18);
+
+              // Drop collectible Fact Orb
+              state.orbs.push({
+                x: e.x,
+                y: e.y,
+                vx: (Math.random() - 0.5) * 90,
+                vy: -130,
+                regionId: state.wave,
+                life: 11
+              });
+
+              state.enemies.splice(i, 1);
+              updateHUD();
+            } else if (dy > 8) {
+              // Rival is above player
+              e.vy = -200;
+              damagePlayer();
+            } else {
+              // Equal height -> bounce apart
+              const push = p.x <= e.x ? -1 : 1;
+              p.vx = push * 230;
+              e.vx = -push * 230;
+              p.vy = -120;
+              e.vy = -120;
+              sound.bounce();
+              showToast('Equal height! Bounce & gain altitude.', 1.1);
+            }
+          }
+        }
+
+        // Collect Fact Orbs
+        for (let i = state.orbs.length - 1; i >= 0; i--) {
+          const orb = state.orbs[i];
+          orb.life -= dt;
+          orb.vy += 280 * dt;
+          orb.x += orb.vx * dt;
+          orb.y += orb.vy * dt;
+          resolvePlatformCollisions({ x: orb.x, y: orb.y, w: 18, h: 18, vy: orb.vy });
+          if (orb.y > h - 54) {
+            orb.y = h - 54;
+            orb.vy *= -0.45;
+          }
+
+          const dist = Math.hypot(p.x - orb.x, p.y - orb.y);
+          if (dist < 32) {
+            state.score += 150;
+            sound.orb();
+            spawnParticles(orb.x, orb.y, '#fbbf24', 12);
+            const r = COLON_REGIONS[orb.regionId] || region;
+            showCallout(r, `Fact Orb: ${r.role}`, 4.2);
+            state.orbs.splice(i, 1);
+            updateHUD();
+          } else if (orb.life <= 0) {
+            state.orbs.splice(i, 1);
+          }
+        }
+
+        // Collect Power-ups
+        for (let i = state.powerups.length - 1; i >= 0; i--) {
+          const up = state.powerups[i];
+          up.bob += dt * 4;
+          const dist = Math.hypot(p.x - up.x, p.y - (up.y + Math.sin(up.bob) * 5));
+          if (dist < 34) {
+            if (up.type === 'shield') {
+              state.shieldTimer = 10.0;
+              showToast('Hydration Shield activated (10s)!', 2.0);
+            } else {
+              state.fiberCooldown = 0;
+              state.score += 200;
+              showToast('Fiber Surge! Instant Fiber Boost ready.', 2.0);
+            }
+            sound.powerup();
+            spawnParticles(up.x, up.y, '#2dd4bf', 14);
+            state.powerups.splice(i, 1);
+            updateHUD();
+          }
+        }
+
+        // Update particles
+        for (let i = state.particles.length - 1; i >= 0; i--) {
+          const pt = state.particles[i];
+          pt.life -= dt;
+          pt.vy += 220 * dt;
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          if (pt.life <= 0) state.particles.splice(i, 1);
+        }
+
+        // Wave progression check
+        if (state.enemies.length === 0) {
+          state.clearedRegions.add(state.wave);
+          state.score += 500;
+          sound.waveClear();
+          if (state.wave + 1 < COLON_REGIONS.length) {
+            loadWave(state.wave + 1);
+          } else {
+            finishRun(true);
+          }
+        }
+      }
+
+      // =========================================================================
+      // 9. CANVAS RENDERING
+      // =========================================================================
+      function drawRider(entity, isPlayer) {
+        ctx.save();
+        ctx.translate(entity.x, entity.y);
+
+        if (isPlayer && entity.invuln > 0 && Math.floor(entity.invuln * 14) % 2 === 0) {
+          ctx.globalAlpha = 0.45;
+        }
+
+        // Hydration Shield aura
+        if (isPlayer && state.shieldTimer > 0) {
+          ctx.beginPath();
+          ctx.arc(0, 0, 27, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(45, 212, 191, 0.78)';
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(45, 212, 191, 0.10)';
+          ctx.fill();
+        }
+
+        ctx.scale(entity.facing, 1);
+
+        // Flapping wings
+        const flapAngle = Math.sin(Date.now() * 0.022 + entity.wingPhase) * 0.55;
+        ctx.save();
+        ctx.translate(-4, -2);
+        ctx.rotate(flapAngle);
+        ctx.fillStyle = isPlayer ? '#5eead4' : entity.color;
+        ctx.beginPath();
+        ctx.ellipse(-10, -4, 13, 6, -0.25, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Mount body
+        ctx.fillStyle = isPlayer ? '#0f766e' : '#334155';
+        ctx.beginPath();
+        ctx.ellipse(0, 5, 16, 11, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Rider torso / helmet
+        ctx.fillStyle = isPlayer ? '#f8fafc' : '#fecdd3';
+        ctx.beginPath();
+        ctx.arc(4, -10, 7.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Lance / Joust crest
+        ctx.strokeStyle = isPlayer ? '#fbbf24' : '#f43f5e';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(6, -10);
+        ctx.lineTo(22, -14);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      function drawScene() {
+        const w = state.width;
+        const h = state.height;
+        const region = COLON_REGIONS[state.wave] || COLON_REGIONS[0];
+
+        ctx.clearRect(0, 0, w, h);
+
+        // Subtle anatomical background grid & watermark
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.06)';
+        ctx.lineWidth = 1;
+        const step = 48;
+        for (let x = 0; x < w; x += step) {
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, h);
+          ctx.stroke();
+        }
+        for (let y = 0; y < h; y += step) {
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(w, y);
+          ctx.stroke();
+        }
+
+        // Soft region watermark
+        ctx.save();
+        ctx.fillStyle = 'rgba(248, 250, 252, 0.045)';
+        ctx.font = '800 clamp(24px, 5vw, 56px) Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(region.name.toUpperCase(), w * 0.5, h * 0.55);
+        ctx.restore();
+
+        // Anatomical ledges (with subtle haustra scallops)
+        for (const plat of state.platforms) {
+          ctx.fillStyle = plat.isFloor ? '#1e293b' : '#17253b';
+          ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
+
+          // Colored anatomical trim
+          ctx.fillStyle = plat.color;
+          ctx.fillRect(plat.x, plat.y, plat.w, plat.isFloor ? 6 : 5);
+
+          // Haustra ticks along ledges
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+          for (let tx = plat.x + 14; tx < plat.x + plat.w - 10; tx += 22) {
+            ctx.fillRect(tx, plat.y + 6, 4, 5);
+          }
+        }
+
+        // Power-ups
+        for (const up of state.powerups) {
+          const y = up.y + Math.sin(up.bob) * 5;
+          ctx.beginPath();
+          ctx.arc(up.x, y, up.r, 0, Math.PI * 2);
+          ctx.fillStyle = up.type === 'shield' ? 'rgba(45, 212, 191, 0.25)' : 'rgba(251, 191, 36, 0.25)';
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = up.type === 'shield' ? '#2dd4bf' : '#fbbf24';
+          ctx.stroke();
+
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = '700 10px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(up.type === 'shield' ? 'H2O' : 'FIB', up.x, y);
+        }
+
+        // Fact Orbs
+        for (const orb of state.orbs) {
+          ctx.beginPath();
+          ctx.ellipse(orb.x, orb.y, 9, 11.5, 0, 0, Math.PI * 2);
+          ctx.fillStyle = '#fbbf24';
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#fef3c7';
+          ctx.stroke();
+        }
+
+        // Enemies
+        for (const e of state.enemies) {
+          drawRider(e, false);
+        }
+
+        // Player
+        if (state.player) {
+          drawRider(state.player, true);
+        }
+
+        // Particles
+        for (const pt of state.particles) {
+          ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      // =========================================================================
+      // 10. CODEX & QUIZ LOGIC
+      // =========================================================================
+      function selectCodexRegion(id) {
+        state.selectedCodexId = id;
+        const r = COLON_REGIONS[id];
+        document.getElementById('codex-name').textContent = `${id + 1}. ${r.name}`;
+        document.getElementById('codex-meta').textContent = r.lengthPos;
+        document.getElementById('codex-summary').textContent = r.callout;
+        document.getElementById('codex-landmark').textContent = r.landmark;
+        document.getElementById('codex-role').textContent = r.role;
+
+        // Highlight active SVG region
+        document.querySelectorAll('.colon-region').forEach((el) => {
+          const active = Number(el.dataset.region) === id;
+          el.style.opacity = active ? '1' : '0.55';
+        });
+
+        // Highlight active pill
+        document.querySelectorAll('.codex-pill').forEach((btn) => {
+          const active = Number(btn.dataset.region) === id;
+          btn.classList.toggle('ring-2', active);
+          btn.classList.toggle('ring-teal-400', active);
+        });
+
+        // Render quick quiz check
+        const feedback = document.getElementById('quiz-feedback');
+        feedback.textContent = '';
+        document.getElementById('quiz-question').textContent = r.quiz.q;
+        const optionsWrap = document.getElementById('quiz-options');
+        optionsWrap.innerHTML = '';
+
+        r.quiz.options.forEach((opt, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'text-left px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs sm:text-sm text-slate-200 font-medium transition';
+          btn.textContent = opt;
+          btn.addEventListener('click', () => {
+            if (idx === r.quiz.answer) {
+              feedback.textContent = 'Correct! +50 study bonus';
+              feedback.className = 'text-xs font-bold text-teal-300';
+              state.score += 50;
+              updateHUD();
+              sound.orb();
+            } else {
+              feedback.textContent = 'Not quite — check the landmark above.';
+              feedback.className = 'text-xs font-bold text-rose-300';
+              sound.bounce();
+            }
+          });
+          optionsWrap.appendChild(btn);
+        });
+      }
+
+      function openCodex() {
+        state.previousModeBeforeCodex = state.mode;
+        state.mode = 'codex';
+        selectCodexRegion(state.wave || state.selectedCodexId);
+        setOverlay('codex');
+      }
+
+      function closeCodex() {
+        state.mode = state.previousModeBeforeCodex;
+        if (state.mode === 'playing') setOverlay(null);
+        else setOverlay(state.mode);
+      }
+
+      // =========================================================================
+      // 11. INPUT BINDINGS (Keyboard + Touch)
+      // =========================================================================
+      window.addEventListener('keydown', (e) => {
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', ' '].includes(e.key)) {
+          e.preventDefault();
+        }
+        const k = e.key.toLowerCase();
+        if (k === 'arrowleft' || k === 'a') keys.left = true;
+        if (k === 'arrowright' || k === 'd') keys.right = true;
+        if (k === ' ' || k === 'arrowup' || k === 'w') {
+          if (!e.repeat) triggerFlap();
+        }
+        if (k === 'shift' || k === 'e') {
+          if (!e.repeat) triggerFiberBoost();
+        }
+        if (k === 'm') {
+          sound.muted = !sound.muted;
+          document.getElementById('mute-icon').textContent = sound.muted ? 'SFX: OFF' : 'SFX: ON';
+        }
+        if (k === 'escape' || k === 'p') {
+          if (state.mode === 'codex') closeCodex();
+          else if (state.mode === 'playing') {
+            state.mode = 'paused';
+            setOverlay('pause');
+          } else if (state.mode === 'paused') {
+            state.mode = 'playing';
+            setOverlay(null);
+          }
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        const k = e.key.toLowerCase();
+        if (k === 'arrowleft' || k === 'a') keys.left = false;
+        if (k === 'arrowright' || k === 'd') keys.right = false;
+      });
+
+      // Touch controls
+      const bindHold = (el, onDown, onUp) => {
+        el.addEventListener('pointerdown', (e) => { e.preventDefault(); onDown(); });
+        el.addEventListener('pointerup', onUp);
+        el.addEventListener('pointerleave', onUp);
+        el.addEventListener('pointercancel', onUp);
+      };
+      bindHold(document.getElementById('touch-left'), () => { keys.left = true; }, () => { keys.left = false; });
+      bindHold(document.getElementById('touch-right'), () => { keys.right = true; }, () => { keys.right = false; });
+      document.getElementById('touch-flap').addEventListener('pointerdown', (e) => { e.preventDefault(); triggerFlap(); });
+      document.getElementById('touch-boost').addEventListener('pointerdown', (e) => { e.preventDefault(); triggerFiberBoost(); });
+
+      // Buttons
+      document.getElementById('btn-start').addEventListener('click', startNewRun);
+      document.getElementById('btn-play-again').addEventListener('click', startNewRun);
+      document.getElementById('btn-restart-pause').addEventListener('click', startNewRun);
+      document.getElementById('btn-resume').addEventListener('click', () => {
+        state.mode = 'playing';
+        setOverlay(null);
+      });
+      document.getElementById('btn-pause').addEventListener('click', () => {
+        if (state.mode === 'playing') {
+          state.mode = 'paused';
+          setOverlay('pause');
+        }
+      });
+      document.getElementById('btn-codex').addEventListener('click', openCodex);
+      document.getElementById('btn-title-codex').addEventListener('click', openCodex);
+      document.getElementById('btn-pause-codex').addEventListener('click', openCodex);
+      document.getElementById('btn-summary-codex').addEventListener('click', openCodex);
+      document.getElementById('btn-close-codex').addEventListener('click', closeCodex);
+
+      document.getElementById('btn-mute').addEventListener('click', () => {
+        sound.muted = !sound.muted;
+        document.getElementById('mute-icon').textContent = sound.muted ? 'SFX: OFF' : 'SFX: ON';
+      });
+
+      document.querySelectorAll('.colon-region, .codex-pill').forEach((el) => {
+        el.addEventListener('click', () => selectCodexRegion(Number(el.dataset.region)));
+      });
+
+      // =========================================================================
+      // 12. MAIN LOOP & INITIALIZATION
+      // =========================================================================
+      let lastTime = performance.now();
+      function loop(now) {
+        const dt = Math.min(0.033, (now - lastTime) / 1000);
+        lastTime = now;
+        updateGame(dt);
+        drawScene();
+        requestAnimationFrame(loop);
+      }
+
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+      updateHUD();
+      selectCodexRegion(0);
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
