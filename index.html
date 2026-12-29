@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Colon Joust — Anatomy Arcade</title>
+  <title>Colon Polyps — Anatomy Arcade</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -211,11 +211,11 @@
             1982 Arcade Tribute &bull; Large Intestine Anatomy
           </div>
           <h1 class="text-4xl sm:text-5xl font-black tracking-tight text-white">
-            COLON <span class="text-rose-300">JOUST</span>
+            COLON <span class="text-rose-300">Polyps</span>
           </h1>
           <p class="mt-3 text-sm sm:text-base text-slate-300 leading-relaxed">
             Pilot the <strong class="text-teal-300">Peristalsis Rider</strong> across six regions of the large intestine.
-            Land slightly above rival riders to joust them, collect <strong class="text-amber-300">Fact Orbs</strong>,
+            Land slightly above rival riders to Polyps them, collect <strong class="text-amber-300">Fact Orbs</strong>,
             and master haustra, flexures, and water absorption.
           </p>
 
@@ -236,7 +236,7 @@
 
           <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
             <button id="btn-start" type="button" class="arcade-btn btn-teal px-7 py-3 text-base">
-              Start Joust
+              Start Polyps
             </button>
             <button id="btn-title-codex" type="button" class="arcade-btn btn-coral px-6 py-3 text-base">
               Anatomy Codex
@@ -248,10 +248,10 @@
       <!-- PAUSE OVERLAY -->
       <div id="pause-overlay" class="hidden absolute inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
         <div class="w-full max-w-md rounded-2xl bg-slate-900 border border-slate-700 p-6 text-center shadow-2xl">
-          <h2 class="text-2xl font-black text-white">Joust Paused</h2>
+          <h2 class="text-2xl font-black text-white">Polyps Paused</h2>
           <p class="mt-1 text-sm text-slate-400">Take a breather or inspect the large intestine map.</p>
           <div class="mt-5 flex flex-col gap-2.5">
-            <button id="btn-resume" type="button" class="arcade-btn btn-teal w-full py-2.5">Resume Joust</button>
+            <button id="btn-resume" type="button" class="arcade-btn btn-teal w-full py-2.5">Resume Polyps</button>
             <button id="btn-pause-codex" type="button" class="arcade-btn btn-coral w-full py-2.5">Open Anatomy Codex</button>
             <button id="btn-restart-pause" type="button" class="arcade-btn btn-slate w-full py-2.5">Restart Run</button>
           </div>
@@ -273,7 +273,7 @@
               <div id="summary-score" class="text-xl font-black text-amber-300 mt-0.5">0</div>
             </div>
             <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-3">
-              <div class="text-[11px] uppercase text-slate-400">Joust Accuracy</div>
+              <div class="text-[11px] uppercase text-slate-400">Polyps Accuracy</div>
               <div id="summary-accuracy" class="text-xl font-black text-teal-300 mt-0.5">0%</div>
             </div>
             <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-3">
@@ -560,7 +560,7 @@
           }
         }
         flap() { this.playTone(230, 390, 0.09, 'sine', 0.06); }
-        joustWin() {
+        PolypsWin() {
           this.playTone(420, 780, 0.14, 'triangle', 0.09);
           setTimeout(() => this.playTone(620, 980, 0.12, 'sine', 0.07), 70);
         }
@@ -619,8 +619,8 @@
         shieldTimer: 0, // seconds remaining
         fiberCooldown: 0,
         fiberTimer: 0,
-        joustAttempts: 0,
-        joustHits: 0,
+        PolypsAttempts: 0,
+        PolypsHits: 0,
         clearedRegions: new Set(),
         calloutTimer: 0,
         toastTimer: 0,
@@ -763,8 +763,8 @@
         state.shieldTimer = 4.0;
         state.fiberCooldown = 0;
         state.fiberTimer = 0;
-        state.joustAttempts = 0;
-        state.joustHits = 0;
+        state.PolypsAttempts = 0;
+        state.PolypsHits = 0;
         state.clearedRegions.clear();
         state.orbs = [];
         state.powerups = [];
@@ -817,7 +817,7 @@
         if (victory) {
           badge.textContent = 'Full Tract Mastered';
           badge.className = 'inline-block px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-teal-500/20 text-teal-300 border border-teal-400/30';
-          title.textContent = 'Colon Joust Victory!';
+          title.textContent = 'Colon Polyps Victory!';
           subtitle.textContent = 'You navigated all six segments of the large intestine with peristaltic precision.';
           sound.waveClear();
         } else {
@@ -827,7 +827,7 @@
           subtitle.textContent = 'Review the Anatomy Codex to reinforce landmarks and try another run.';
         }
 
-        const acc = state.joustAttempts > 0 ? Math.round((state.joustHits / state.joustAttempts) * 100) : 0;
+        const acc = state.PolypsAttempts > 0 ? Math.round((state.PolypsHits / state.PolypsAttempts) * 100) : 0;
         document.getElementById('summary-score').textContent = state.score.toLocaleString();
         document.getElementById('summary-accuracy').textContent = `${acc}%`;
         document.getElementById('summary-regions').textContent = `${state.clearedRegions.size}/${COLON_REGIONS.length}`;
@@ -867,7 +867,7 @@
       }
 
       // =========================================================================
-      // 8. PHYSICS, JOUST COLLISIONS & AI
+      // 8. PHYSICS, Polyps COLLISIONS & AI
       // =========================================================================
       function triggerFlap() {
         if (state.mode !== 'playing' || !state.player) return;
@@ -975,7 +975,7 @@
         p.x += p.vx * dt;
         p.y += p.vy * dt;
 
-        // Wrap-around edges (classic Joust)
+        // Wrap-around edges (classic Polyps)
         if (p.x < -20) p.x = w + 18;
         if (p.x > w + 20) p.x = -18;
         if (p.y < 24) {
@@ -1014,17 +1014,17 @@
           }
           resolvePlatformCollisions(e);
 
-          // Classic Joust collision check
+          // Classic Polyps collision check
           const dx = Math.abs(p.x - e.x);
           const dy = p.y - e.y;
           if (dx < 30 && Math.abs(dy) < 28) {
-            state.joustAttempts += 1;
+            state.PolypsAttempts += 1;
             if (dy < -8) {
-              // Player is clearly above rival -> Joust victory!
-              state.joustHits += 1;
+              // Player is clearly above rival -> Polyps victory!
+              state.PolypsHits += 1;
               state.score += 250 * (state.wave + 1);
               p.vy = -220;
-              sound.joustWin();
+              sound.PolypsWin();
               spawnParticles(e.x, e.y, e.color, 18);
 
               // Drop collectible Fact Orb
@@ -1174,7 +1174,7 @@
         ctx.arc(4, -10, 7.5, 0, Math.PI * 2);
         ctx.fill();
 
-        // Lance / Joust crest
+        // Lance / Polyps crest
         ctx.strokeStyle = isPlayer ? '#fbbf24' : '#f43f5e';
         ctx.lineWidth = 3;
         ctx.beginPath();
